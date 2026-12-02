@@ -6,8 +6,8 @@ const jwt = require("jsonwebtoken");
 const { Utilizador, DadosPessoais, Perfil } = require("../models");
 
 // Leitura das variáveis de ambiente com valores de contingência (fallback)
-const JWT_SECRET = process.env.JWT_SECRET || "chave_secreta_padrao_ha_gateway";
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "8h";
+// O segredo vem do .env (config/jwt.js). Sem ele a API não arranca.
+const { JWT_SECRET, JWT_EXPIRES_IN, ALGORITMO } = require("../config/jwt");
 
 module.exports = {
   /* POST /api/auth/login
@@ -90,7 +90,7 @@ module.exports = {
           perfis,
         },
         JWT_SECRET,
-        { expiresIn: JWT_EXPIRES_IN },
+        { expiresIn: JWT_EXPIRES_IN, algorithm: ALGORITMO },
       );
 
       // 9. Resposta de sucesso (HTTP 200) devolvendo o token e metadados úteis para o frontend

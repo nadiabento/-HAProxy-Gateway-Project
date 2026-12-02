@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom'; // <-- 1. Importar o hook de navegação
+import { useNavigate, useLocation, Navigate } from 'react-router-dom'; // <-- 1. Importar o hook de navegação
 import logo from '../assets/logo-prc.jpg';
+import { obterToken } from '../utils/sessao';
 
 export default function LoginView() {
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  // Vindo da página "Ativar conta": o email já vem preenchido e mostra-se um aviso
+  const [email, setEmail] = useState(location.state?.email || '');
+  const contaAtivada = !!location.state?.contaAtivada;
+  const sessaoExpirada = new URLSearchParams(location.search).get('sessao') === 'expirada';
   const [password, setPassword] = useState('');
   const navigate = useNavigate(); // <-- 2. Inicializar o navigate
 
@@ -20,14 +25,17 @@ export default function LoginView() {
       // 3. Guarda o token de segurança no navegador
       localStorage.setItem('token', response.data.token);
       
-      // 4. Redireciona para o dashboard!
-      navigate('/dashboard');
+      // 4. Volta à página que tentou abrir (ou ao dashboard)
+      navigate(location.state?.de || '/dashboard', { replace: true });
 
     } catch (error) {
       console.error('Erro ao iniciar sessão:', error);
-      alert(error.response?.data?.message || 'Erro ao tentar iniciar sessão. Verifica as credenciais.');
+      alert(error.response?.data?.erro || error.response?.data?.message || 'Erro ao tentar iniciar sessão. Verifica as credenciais.');
     }
   };
+
+  // Já tem sessão iniciada: não precisa de ver o login
+  if (obterToken()) return <Navigate to="/dashboard" replace />;
 
   return (
     <div style={{
@@ -49,7 +57,17 @@ export default function LoginView() {
         />
 
         <h2 className="modal-title" style={{ fontSize: 'var(--font-size-xl)' }}>Bem-vindo</h2>
-        <p className="modal-text" style={{ marginBottom: 'var(--space-8)' }}>Inicie sessão para aceder ao sistema</p>
+        <p className="modal-text" style={{ marginBottom: (contaAtivada || sessaoExpirada) ? 'var(--space-4)' : 'var(--space-8)' }}>Inicie sessão para aceder ao sistema</p>
+        {sessaoExpirada && !contaAtivada && (
+          <p className="badge badge-danger" style={{ textTransform: 'none', marginBottom: 'var(--space-6)' }}>
+            A sua sessão terminou. Inicie sessão novamente.
+          </p>
+        )}
+        {contaAtivada && (
+          <p className="badge badge-success" style={{ textTransform: 'none', marginBottom: 'var(--space-6)' }}>
+            Conta ativada. Entre com a palavra-passe que escolheu.
+          </p>
+        )}
 
         <form onSubmit={handleLogin}>
           <div className="field">

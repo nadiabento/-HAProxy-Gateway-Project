@@ -1,14 +1,16 @@
 // Importação da biblioteca JWT para validação criptográfica de assinaturas
 const jwt = require("jsonwebtoken");
-
-// Chave secreta partilhada para validação do token
-const JWT_SECRET = process.env.JWT_SECRET || "chave_secreta_padrao_ha_gateway";
+const { JWT_SECRET, ALGORITMO } = require("../config/jwt");
+const { Utilizador, Perfil } = require("../models");
 
 /**
  * Middleware: verificarToken
  * Interceta o pedido e verifica se existe um token JWT válido no cabeçalho Authorization.
+ * Além da assinatura e da validade, confirma na base de dados que a conta ainda existe
+ * e está ativa: um funcionário apagado ou desativado perde o acesso logo, mesmo que o
+ * token dele ainda não tenha expirado. Os perfis também vêm da BD (não do token).
  */
-function verificarToken(req, res, next) {
+async function verificarToken(req, res, next) {
   // 1. Procura o cabeçalho "Authorization" no pedido HTTP
   const authHeader = req.headers["authorization"];
 
@@ -28,16 +30,10 @@ function verificarToken(req, res, next) {
 
   const token = partes[1];
 
-  // 3. Validação matemática da assinatura e expiração do token
+  // 3. Validação da assinatura e da expiração do token (só aceita o algoritmo HS256)
+  let payload;
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
-
-    // Injeta os dados do utilizador ({ id, email, perfis }) no objeto do pedido
-    // Fica disponível em todas as rotas e controladores subsequentes
-    req.user = payload;
-
-    // Permite que o fluxo prossiga para o próximo middleware ou controlador
-    return next();
+    payload = jwt.verify(token, JWT_SECRET, { algorithms: [ALGORITMO] });
   } catch (err) {
     // Tratamento diferenciado caso o token apenas tenha expirado
     if (err.name === "TokenExpiredError") {
@@ -50,6 +46,26 @@ function verificarToken(req, res, next) {
       erro: "Token de autenticação inválido ou corrompido.",
     });
   }
+
+  // 4. A conta tem de existir e estar ativa
+  try {
+    const u = await Utilizador.findByPk(payload.id, {
+      attributes: ["id", "estado"],
+      include: [{ model: Perfil, as: "perfis", attributes: ["tipoPerfil"], through: { attributes: [] } }],
+    });
+    if (!u || u.estado !== "ativo") {
+      return res.status(401).json({ erro: "Sessão inválida: a conta já não está ativa." });
+    }
+
+    // Injeta os dados do utilizador ({ id, email, perfis }) no objeto do pedido
+    req.user = {
+      ...payload,
+      perfis: (u.perfis || []).map((p) => String(p.tipoPerfil).toLowerCase()),
+    };
+    return next();
+  } catch (err) {
+    return next(err);
+  }
 }
 
 /*Middleware de Autorização: autorizarPerfis
@@ -57,6 +73,7 @@ function verificarToken(req, res, next) {
  * Exemplo de uso na rota: autorizarPerfis('administrador', 'rececionista')
  */
 function autorizarPerfis(...perfisPermitidos) {
+  const permitidos = perfisPermitidos.map((p) => p.toLowerCase());
   return (req, res, next) => {
     // 1. Confirma se o utilizador passou previamente pelo middleware de autenticação
     if (!req.user || !req.user.perfis) {
@@ -66,9 +83,7 @@ function autorizarPerfis(...perfisPermitidos) {
     }
 
     // 2. Verifica se algum dos perfis do utilizador consta na lista de permitidos
-    const temPermissao = req.user.perfis.some((perfil) =>
-      perfisPermitidos.includes(perfil),
-    );
+    const temPermissao = req.user.perfis.some((perfil) => permitidos.includes(perfil));
 
     // 3. Se não tiver privilégios suficientes, bloqueia com 403 (Forbidden)
     if (!temPermissao) {

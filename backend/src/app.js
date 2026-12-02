@@ -5,7 +5,9 @@ const client = require("prom-client");
 const sequelize = require("./config/database");
 
 const app = express();
-app.disable("x-powered-by");
+// A API está atrás do HAProxy e do NGINX (redes privadas): assim req.ip é o IP
+// verdadeiro do browser, usado no limite de tentativas de login.
+app.set("trust proxy", "loopback, uniquelocal");
 app.use(cors());
 app.use(express.json());
 

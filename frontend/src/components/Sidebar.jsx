@@ -6,6 +6,7 @@ import logo from '../assets/logo-prc.jpg';
 import ConfirmModal from './ConfirmModal';
 import ContaModal from './ContaModal';
 import { iniciais, nomeCargo } from '../utils/conta';
+import { perfisDaSessao } from '../utils/sessao';
 import './Sidebar.css';
 
 export default function Sidebar() {
@@ -44,19 +45,8 @@ export default function Sidebar() {
     navigate('/'); 
   };
 
-  // 1. ADICIONADO: Lógica para verificar se é o administrador
-  const token = localStorage.getItem('token');
-  let isAdmin = false;
-  if (token) {
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      if (payload.email === 'admin@prc.pt') {
-        isAdmin = true;
-      }
-    } catch (e) {
-      console.error("Erro ao validar token no Sidebar");
-    }
-  }
+  // O link Funcionários só aparece ao administrador (a página e a API também o verificam)
+  const isAdmin = perfisDaSessao().includes('administrador');
 
   return (
     <div className="layout">

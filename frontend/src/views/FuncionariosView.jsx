@@ -40,7 +40,9 @@ export default function FuncionariosView() {
       const response = await axios.get('/api/utilizadores', {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setFuncionarios(response.data);
+      // Na base de dados os perfis estão em minúsculas ("rececionista"); aqui usamos "Rececionista"
+      const normalizarCargo = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : '');
+      setFuncionarios(response.data.map(f => ({ ...f, tipo: normalizarCargo(f.tipo) })));
     } catch (error) {}
   };
 
