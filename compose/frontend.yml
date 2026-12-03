@@ -2,11 +2,8 @@
 # conseguir encaminhar /api para http://backend:3000.
 services:
   frontend:
-    build:
-      context: ../frontend
-      dockerfile: Dockerfile
     container_name: clinica-frontend
-    image: clinica-frontend:latest
+    image: ghcr.io/nadiabento/clinica-frontend:latest
     restart: unless-stopped
     ports:
       - "8080:80" # o HAProxy chega aqui; a firewall bloqueia o 8080 vindo de fora
