@@ -1,6 +1,8 @@
 # HAProxy no servidor da universidade. Junta-se ao compose/haproxy.yml (haproxy1 e haproxy2).
 services:
   haproxy1: &haproxy_cloud
+    image: haproxy:3.1-alpine
+    command: ["haproxy", "-W", "-db", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
     restart: always
     environment:
       APP1_ADDR: ${APP1_ADDR:-frontend:80}
