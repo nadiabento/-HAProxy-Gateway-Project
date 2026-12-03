@@ -2,10 +2,7 @@
 # O frontend2 fala com o backend2 numa rede própria, onde o backend2 se chama "backend".
 services:
   backend2:
-    build:
-      context: ../backend
-      dockerfile: Dockerfile
-    image: clinica-backend:latest
+    image: ghcr.io/nadiabento/clinica-backend:latest
     container_name: clinica-backend-2
     restart: always
     environment:
@@ -27,10 +24,7 @@ services:
         aliases: [backend]
 
   frontend2:
-    build:
-      context: ../frontend
-      dockerfile: Dockerfile
-    image: clinica-frontend:latest
+    image: ghcr.io/nadiabento/clinica-frontend:latest
     container_name: clinica-frontend-2
     restart: always
     mem_limit: 256m # igual ao backend (RNF-07)
