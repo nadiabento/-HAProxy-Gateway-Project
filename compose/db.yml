@@ -1,10 +1,7 @@
 services:
   db:
-    build:
-      context: ../db
-      dockerfile: Dockerfile
+    image: mariadb:11.8
     container_name: clinica-db
-    image: clinica-db:latest
     restart: unless-stopped
     mem_limit: 512m # (RNF-07)
     cpus: 1.0 # (RNF-07)
@@ -15,6 +12,7 @@ services:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
     volumes:
       - db_data:/var/lib/mysql
+      - ../db/master.cnf:/etc/mysql/conf.d/99-master.cnf:ro
     ports:
       - "${DB_PUBLISH_PORT:-3306}:3306"
     networks:
