@@ -1,18 +1,60 @@
 # HAProxy no servidor. Junta-se ao compose/haproxy.yml (haproxy1 e haproxy2).
 services:
-  haproxy1: &haproxy_cloud
+  haproxy1:
     image: haproxy:3.1-alpine
-    entrypoint: ["haproxy"]
-    command: ["-W", "-db", "-f", "/etc/haproxy/haproxy.cloud.cfg"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat << 'EOF' > /tmp/haproxy.cfg
+        global
+            log stdout format raw local0
+            maxconn 2000
+
+        resolvers docker
+            nameserver dns 127.0.0.11:53
+            hold valid 10s
+
+        defaults
+            mode http
+            log global
+            option httplog
+            option forwardfor
+            option redispatch
+            retries 2
+            timeout connect 3s
+            timeout client  30s
+            timeout server  30s
+            timeout check   2s
+            default-server check inter 2s fall 2 rise 2 init-addr last,libc,none resolvers docker
+
+        frontend http_front
+            bind *:80
+            http-response set-header X-Servidor %s
+            default_backend web_servers
+
+        frontend stats
+            bind *:8404
+            stats enable
+            stats uri /stats
+            stats refresh 2s
+            stats auth "${STATS_USER}:${STATS_PASSWORD}"
+
+        backend web_servers
+            balance roundrobin
+            option httpchk GET /api/health
+            http-check expect status 200
+            server servidor1 "${APP1_ADDR}"
+        .if strneq("${APP2_ADDR}","")
+            server servidor2 "${APP2_ADDR}"
+        .endif
+        EOF
+        exec haproxy -W -db -f /tmp/haproxy.cfg
     restart: always
     environment:
       APP1_ADDR: ${APP1_ADDR:-frontend:80}
       APP2_ADDR: ${APP2_ADDR:-}
       STATS_USER: ${STATS_USER:-admin}
       STATS_PASSWORD: ${STATS_PASSWORD:?falta STATS_PASSWORD}
-    configs:
-      - source: haproxy_cloud_cfg
-        target: /etc/haproxy/haproxy.cloud.cfg
     networks:
       - clinica_net
     logging:
@@ -22,11 +64,67 @@ services:
         max-file: "3"
 
   haproxy2:
-    <<: *haproxy_cloud
+    image: haproxy:3.1-alpine
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat << 'EOF' > /tmp/haproxy.cfg
+        global
+            log stdout format raw local0
+            maxconn 2000
 
-configs:
-  haproxy_cloud_cfg:
-    file: ../cloud/haproxy.cloud.cfg
+        resolvers docker
+            nameserver dns 127.0.0.11:53
+            hold valid 10s
+
+        defaults
+            mode http
+            log global
+            option httplog
+            option forwardfor
+            option redispatch
+            retries 2
+            timeout connect 3s
+            timeout client  30s
+            timeout server  30s
+            timeout check   2s
+            default-server check inter 2s fall 2 rise 2 init-addr last,libc,none resolvers docker
+
+        frontend http_front
+            bind *:80
+            http-response set-header X-Servidor %s
+            default_backend web_servers
+
+        frontend stats
+            bind *:8404
+            stats enable
+            stats uri /stats
+            stats refresh 2s
+            stats auth "${STATS_USER}:${STATS_PASSWORD}"
+
+        backend web_servers
+            balance roundrobin
+            option httpchk GET /api/health
+            http-check expect status 200
+            server servidor1 "${APP1_ADDR}"
+        .if strneq("${APP2_ADDR}","")
+            server servidor2 "${APP2_ADDR}"
+        .endif
+        EOF
+        exec haproxy -W -db -f /tmp/haproxy.cfg
+    restart: always
+    environment:
+      APP1_ADDR: ${APP1_ADDR:-frontend:80}
+      APP2_ADDR: ${APP2_ADDR:-}
+      STATS_USER: ${STATS_USER:-admin}
+      STATS_PASSWORD: ${STATS_PASSWORD:?falta STATS_PASSWORD}
+    networks:
+      - clinica_net
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   clinica_net:
