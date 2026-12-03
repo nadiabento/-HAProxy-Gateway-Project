@@ -2,8 +2,7 @@
 services:
   haproxy1: &haproxy_cloud
     image: haproxy:3.1-alpine
-    entrypoint: ["haproxy"]
-    command: ["-W", "-db", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+    command: haproxy -W -db -f /etc/haproxy/haproxy.cloud.cfg
     restart: always
     environment:
       APP1_ADDR: ${APP1_ADDR:-frontend:80}
@@ -11,7 +10,7 @@ services:
       STATS_USER: ${STATS_USER:-admin}
       STATS_PASSWORD: ${STATS_PASSWORD:?falta STATS_PASSWORD}
     volumes:
-      - ../cloud/haproxy.cloud.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ../cloud/haproxy.cloud.cfg:/etc/haproxy/haproxy.cloud.cfg:ro
     networks:
       - clinica_net
     logging:
