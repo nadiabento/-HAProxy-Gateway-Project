@@ -2,6 +2,7 @@
 services:
   haproxy1: &haproxy_cloud
     image: haproxy:3.1-alpine
+    entrypoint: ["haproxy"]
     command: ["-W", "-db", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
     restart: always
     environment:
