@@ -1,12 +1,25 @@
-# Frontend (NGINX + React). Fica na mesma rede do backend para o nginx
-# conseguir encaminhar /api para http://backend:3000.
 services:
-  frontend:
-    container_name: clinica-frontend
-    image: ghcr.io/nadiabento/clinica-frontend:latest
+  backend:
+    container_name: clinica-backend
+    image: ghcr.io/nadiabento/clinica-backend:latest
     restart: unless-stopped
+    mem_limit: 256m # (RNF-07)
+    cpus: 1.0 # (RNF-07)
+    environment:
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      VM_NAME: ${VM_NAME:-vm1}
+      API_PORT: 3000
+      NODE_ENV: ${NODE_ENV:-production}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      SESSION_SECRET: ${SESSION_SECRET}
     ports:
-      - "8080:80" # o HAProxy chega aqui; a firewall bloqueia o 8080 vindo de fora
+      - "127.0.0.1:3000:3000"
     networks:
       - clinica_net
 
