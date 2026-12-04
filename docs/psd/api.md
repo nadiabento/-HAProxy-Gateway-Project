@@ -73,8 +73,8 @@ Todas as rotas exigem token.
 
 | Método | Rota | Perfis | Descrição |
 |---|---|---|---|
-| GET | `/api/pacientes` | administrador, rececionista, fisioterapeuta | Lista todos os pacientes |
-| GET | `/api/pacientes/:id` | staff, ou o próprio paciente | Obtém um paciente |
+| GET | `/api/pacientes` | administrador, rececionista, fisioterapeuta | Lista os pacientes (o fisioterapeuta só vê os que têm consultas com ele) |
+| GET | `/api/pacientes/:id` | staff, ou o próprio paciente | Obtém um paciente (o fisioterapeuta só se tiver consultas com ele) |
 | POST | `/api/pacientes` | administrador, rececionista | Cria paciente |
 | PUT | `/api/pacientes/:id` | administrador, rececionista | Atualiza dados pessoais |
 | DELETE | `/api/pacientes/:id` | administrador | Apaga paciente |
@@ -92,6 +92,16 @@ Um paciente que peça `GET /api/pacientes/:id` de outra pessoa recebe **403**.
   }
 }
 ```
+
+**GET /api/pacientes** devolve, para cada paciente, os campos principais soltos e também o objeto `dadosPessoais`:
+```json
+{
+  "id": 1, "nome": "Paula Paciente", "email": "paciente@prc.pt",
+  "contacto": null, "dataNascimento": null, "data_nascimento": null, "morada": null,
+  "dadosPessoais": { "id": 4, "utilizadorId": 4, "nome": "Paula Paciente", "email": "paciente@prc.pt" }
+}
+```
+`GET /api/pacientes/:id` devolve só o objeto com `dadosPessoais` (sem os campos soltos). No `POST`, a data de nascimento pode vir como `dataNascimento` ou `data_nascimento`.
 
 **POST /api/pacientes** — corpo:
 
@@ -141,15 +151,15 @@ Todas as rotas exigem token.
 
 | Método | Rota | Perfis | Descrição |
 |---|---|---|---|
-| GET | `/api/consultas` | todos | Staff vê todas; paciente vê só as suas |
-| GET | `/api/consultas/:id` | todos | Paciente só se for a sua (senão 403) |
+| GET | `/api/consultas` | todos | Administrador e rececionista veem todas; fisioterapeuta e paciente só as suas |
+| GET | `/api/consultas/:id` | todos | Paciente e fisioterapeuta só se for a sua (senão 403) |
 | POST | `/api/consultas` | administrador, rececionista | Agenda consulta |
-| PUT | `/api/consultas/:id` | administrador, rececionista, fisioterapeuta | Atualiza |
+| PUT | `/api/consultas/:id` | administrador, rececionista, fisioterapeuta | Atualiza (o fisioterapeuta só nas suas e só `estado` e a parte clínica) |
 | DELETE | `/api/consultas/:id` | administrador | Apaga (o normal é pôr `estado = "cancelada"`) |
-| POST | `/api/consultas/:id/tecnicas` | administrador, fisioterapeuta | Associa técnica |
-| DELETE | `/api/consultas/:id/tecnicas/:tecnicaId` | administrador, fisioterapeuta | Remove técnica |
+| POST | `/api/consultas/:id/tecnicas` | administrador, fisioterapeuta | Associa técnica (o fisioterapeuta só nas suas consultas) |
+| DELETE | `/api/consultas/:id/tecnicas/:tecnicaId` | administrador, fisioterapeuta | Remove técnica (o fisioterapeuta só nas suas consultas) |
 
-**GET /api/consultas** — filtros opcionais na query: `pacienteId`, `fisioterapeutaId`, `estado`. Para um paciente, só o filtro `estado` e `fisioterapeutaId` têm efeito e a lista é sempre limitada às suas consultas. Ordenação: mais recente primeiro.
+**GET /api/consultas** — filtros opcionais na query: `pacienteId`, `fisioterapeutaId`, `estado`. Para um paciente, a lista é sempre limitada às suas consultas; para um fisioterapeuta, é limitada às suas e o filtro `fisioterapeutaId` é ignorado. Ordenação: mais recente primeiro.
 
 **Objeto Consulta**
 ```json
@@ -185,22 +195,84 @@ Todas as rotas exigem token.
 | duracaoMinutos | número | não (por defeito 30) |
 | estado | string | não (por defeito `agendada`) |
 
-Respostas: **201**, 400 (campos em falta, `dataHora` inválida ou `estado` inválido), 409 (paciente ou fisioterapeuta não existe).
+Respostas: **201**, 400 (campos em falta, `dataHora` inválida ou `estado` inválido), 403 (fisioterapeuta ou paciente), 409 (paciente ou fisioterapeuta não existe).
 
-**PUT /api/consultas/:id** — corpo com qualquer um de `pacienteId`, `fisioterapeutaId`, `dataHora`, `duracaoMinutos`, `estado`, `diagnostico`, `evolucaoClinica`, `observacoes`. Os três últimos ficam vazios até a consulta ser realizada. Respostas: 200, 400, 404, 409.
+**PUT /api/consultas/:id** — corpo com qualquer um de `pacienteId`, `fisioterapeutaId`, `dataHora`, `duracaoMinutos`, `estado`, `diagnostico`, `evolucaoClinica`, `observacoes`. Os três últimos ficam vazios até a consulta ser realizada. O fisioterapeuta só pode alterar `estado`, `diagnostico`, `evolucaoClinica` e `observacoes`, e só nas suas consultas; os outros campos são ignorados. Respostas: 200, 400, 403, 404, 409.
 
 **DELETE /api/consultas/:id** — **204** ou 404.
 
 ### POST /api/consultas/:id/tecnicas
 Corpo: `{ "tecnicaId": 1, "tempoMinutos": 15, "parametros": "1 MHz" }` (só `tecnicaId` é obrigatório).
 
-Respostas: **201** com `{ consultaId, tecnicaId, tempoMinutos, parametros }`; 400 (técnica inativa); 404 (consulta ou técnica não existe); 409 (técnica já associada a esta consulta).
+Respostas: **201** com `{ consultaId, tecnicaId, tempoMinutos, parametros }`; 400 (técnica inativa); 403 (consulta de outro fisioterapeuta); 404 (consulta ou técnica não existe); 409 (técnica já associada a esta consulta).
 
 ### DELETE /api/consultas/:id/tecnicas/:tecnicaId
-Respostas: **204** ou 404 (ligação não existe).
+Respostas: **204**, 403 (consulta de outro fisioterapeuta) ou 404 (ligação não existe).
+
+---
+
+## Regras de acesso do fisioterapeuta
+
+O fisioterapeuta (sem perfil de administrador ou rececionista) só trabalha com os **seus** dados:
+
+| Pedido | Comportamento |
+|---|---|
+| `GET /api/consultas` | Devolve só as suas consultas; qualquer filtro `fisioterapeutaId` enviado é ignorado |
+| `GET /api/consultas/:id` | `403` se a consulta for de outro fisioterapeuta |
+| `PUT /api/consultas/:id` | Só nas suas consultas (senão `403`) e só altera `estado`, `diagnostico`, `evolucaoClinica` e `observacoes`; os outros campos são ignorados |
+| `POST` e `DELETE /api/consultas/:id/tecnicas` | Só nas suas consultas (senão `403`) |
+| `GET /api/pacientes` | Só os pacientes que têm (ou tiveram) consultas com ele, sem repetições |
+| `GET /api/pacientes/:id` | `403` se o paciente nunca teve consultas com ele |
+
+Administrador e rececionista continuam a ver e alterar tudo. A marcação de consultas (`POST /api/consultas`) é só do administrador e do rececionista, e por isso um fisioterapeuta recebe `403`.
+
+---
+
+## Fisioterapeutas
+
+Todas as rotas exigem token e perfil `administrador`, `rececionista` ou `fisioterapeuta`. Criar, editar e apagar: só `administrador`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/fisioterapeutas` | Lista todos |
+| GET | `/api/fisioterapeutas/:id` | Obtém um |
+| POST | `/api/fisioterapeutas` | Cria fisioterapeuta |
+| PUT | `/api/fisioterapeutas/:id` | Atualiza dados pessoais e `especialidade` |
+| DELETE | `/api/fisioterapeutas/:id` | Apaga |
+
+**Objeto Fisioterapeuta**
+```json
+{
+  "id": 1,
+  "dadosPessoaisId": 3,
+  "especialidade": "Musculoesquelética",
+  "dadosPessoais": {
+    "id": 3, "utilizadorId": 3, "nome": "Filipe Fisio", "email": "fisio@prc.pt",
+    "contacto": null, "dataNascimento": null, "morada": null
+  }
+}
+```
+
+**POST /api/fisioterapeutas** — corpo:
+
+| Campo | Tipo | Obrigatório |
+|---|---|---|
+| nome | string | sim |
+| email | string | sim (único) |
+| especialidade | string | não |
+| contacto | string | não |
+| dataNascimento | string `AAAA-MM-DD` | não |
+| morada | string | não |
+| password | string | não |
+
+Com `password`, a conta fica `ativa` e a pessoa já pode fazer login. Sem `password`, fica `pendente`. Respostas: **201**, 400, 403, 409 (email já existe).
+
+**PUT /api/fisioterapeutas/:id** — corpo com qualquer um de `nome`, `email`, `contacto`, `dataNascimento`, `morada`, `especialidade`. Respostas: 200, 400, 403, 404, 409.
+
+**DELETE /api/fisioterapeutas/:id** — respostas: **204**, 403, 404, **409** se tiver consultas associadas.
 
 ---
 
 ## Rotas de outros módulos
 
-Os endpoints de **fisioterapeutas**, **rececionistas** e **utilizadores** não estão neste documento (têm outros responsáveis). Quando existirem, acrescentam-se aqui.
+Os endpoints de **utilizadores** e **rececionistas** não estão neste documento (têm outros responsáveis). Quando estiverem prontos, acrescentam-se aqui.
