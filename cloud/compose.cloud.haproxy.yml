@@ -1,136 +1,33 @@
 # HAProxy no servidor. Junta-se ao compose/haproxy.yml (haproxy1 e haproxy2).
 services:
-  haproxy1:
-    image: haproxy:3.1-alpine
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        cat << 'EOF' > /tmp/haproxy.cfg
-        global
-            log stdout format raw local0
-            maxconn 2000
-
-        resolvers docker
-            nameserver dns 127.0.0.11:53
-            hold valid 10s
-
-        defaults
-            mode http
-            log global
-            option httplog
-            option forwardfor
-            option redispatch
-            retries 2
-            timeout connect 3s
-            timeout client  30s
-            timeout server  30s
-            timeout check   2s
-            default-server check inter 2s fall 2 rise 2 init-addr last,libc,none resolvers docker
-
-        frontend http_front
-            bind *:80
-            http-response set-header X-Servidor %s
-            default_backend web_servers
-
-        frontend stats
-            bind *:8404
-            stats enable
-            stats uri /stats
-            stats refresh 2s
-            stats auth "${STATS_USER}:${STATS_PASSWORD}"
-
-        backend web_servers
-            balance roundrobin
-            option httpchk GET /api/health
-            http-check expect status 200
-            server servidor1 "${APP1_ADDR}"
-        .if strneq("${APP2_ADDR}","")
-            server servidor2 "${APP2_ADDR}"
-        .endif
-        EOF
-        exec haproxy -W -db -f /tmp/haproxy.cfg
+  haproxy1: &haproxy_cloud
     restart: always
     environment:
       APP1_ADDR: ${APP1_ADDR:-frontend:80}
       APP2_ADDR: ${APP2_ADDR:-}
       STATS_USER: ${STATS_USER:-admin}
       STATS_PASSWORD: ${STATS_PASSWORD:?falta STATS_PASSWORD}
+    volumes:
+      - ../cloud/haproxy.cloud.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     networks:
-      - clinica_net
+      clinica_net:
+        # nome comum aos dois HAProxy: o túnel liga-se a "haproxy" e o Docker escolhe um dos dois
+        aliases:
+          - haproxy
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
 
-  haproxy2:
-    image: haproxy:3.1-alpine
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        cat << 'EOF' > /tmp/haproxy.cfg
-        global
-            log stdout format raw local0
-            maxconn 2000
+  haproxy2: *haproxy_cloud
 
-        resolvers docker
-            nameserver dns 127.0.0.11:53
-            hold valid 10s
-
-        defaults
-            mode http
-            log global
-            option httplog
-            option forwardfor
-            option redispatch
-            retries 2
-            timeout connect 3s
-            timeout client  30s
-            timeout server  30s
-            timeout check   2s
-            default-server check inter 2s fall 2 rise 2 init-addr last,libc,none resolvers docker
-
-        frontend http_front
-            bind *:80
-            http-response set-header X-Servidor %s
-            default_backend web_servers
-
-        frontend stats
-            bind *:8404
-            stats enable
-            stats uri /stats
-            stats refresh 2s
-            stats auth "${STATS_USER}:${STATS_PASSWORD}"
-
-        backend web_servers
-            balance roundrobin
-            option httpchk GET /api/health
-            http-check expect status 200
-            server servidor1 "${APP1_ADDR}"
-        .if strneq("${APP2_ADDR}","")
-            server servidor2 "${APP2_ADDR}"
-        .endif
-        EOF
-        exec haproxy -W -db -f /tmp/haproxy.cfg
-    restart: always
-    environment:
-      APP1_ADDR: ${APP1_ADDR:-frontend:80}
-      APP2_ADDR: ${APP2_ADDR:-}
-      STATS_USER: ${STATS_USER:-admin}
-      STATS_PASSWORD: ${STATS_PASSWORD:?falta STATS_PASSWORD}
-    networks:
-      - clinica_net
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
+  # Túnel do portal: aponta para o nome comum, por isso sobrevive à falha de um HAProxy
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared
     restart: always
-    command: tunnel --no-autoupdate --url http://haproxy1:80
+    command: tunnel --no-autoupdate --url http://haproxy:80
     networks:
       - clinica_net
     logging:
@@ -139,6 +36,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Túnel das estatísticas: continua só no haproxy1 (cada um tem a sua página)
   cloudflared-stats:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared-stats
@@ -151,7 +49,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-        
+
 networks:
   clinica_net:
     name: clinica_net
