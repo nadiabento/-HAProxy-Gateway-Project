@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const { sequelize, Utilizador, DadosPessoais, Rececionista, Fisioterapeuta, Perfil } = require('../models');
+const { enviarConvite } = require('../utils/ativacao');
 
 exports.criarFuncionario = async (req, res) => {
   // 1. Receber os novos campos
@@ -9,10 +10,12 @@ exports.criarFuncionario = async (req, res) => {
   const transaction = await sequelize.transaction();
 
   try {
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(password, salt);
-
-    const utilizador = await Utilizador.create({ passwordHash, estado: 'ativo' }, { transaction });
+    // Sem palavra-passe, a conta fica pendente e a pessoa recebe um convite por email
+    const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+    const utilizador = await Utilizador.create(
+      { passwordHash, estado: password ? 'ativo' : 'pendente' },
+      { transaction },
+    );
 
     // 2. Guardar na tabela de Dados Pessoais
     const dadosPessoais = await DadosPessoais.create({
@@ -45,10 +48,17 @@ exports.criarFuncionario = async (req, res) => {
 
     await utilizador.setPerfis([perfil], { transaction });
     await transaction.commit();
+
+    if (!password) {
+      await enviarConvite({ utilizadorId: utilizador.id, nome, email: dadosPessoais.email, tipo: 'ativacao' });
+    }
     res.status(201).json({ message: 'Funcionário criado com sucesso!' });
 
   } catch (error) {
     await transaction.rollback();
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({ error: 'Já existe um utilizador com esse e-mail.' });
+    }
     console.error("Erro ao criar:", error);
     res.status(500).json({ error: 'Erro interno ao criar funcionário.' });
   }
