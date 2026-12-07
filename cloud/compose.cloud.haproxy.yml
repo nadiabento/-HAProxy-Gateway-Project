@@ -1,4 +1,7 @@
-# HAProxy no servidor. Junta-se ao compose/haproxy.yml (haproxy1 e haproxy2).
+# HAProxy no servidor da universidade. Junta-se ao compose/haproxy.yml (haproxy1 e haproxy2).
+# A configuração vai escrita aqui dentro (command) e não num ficheiro montado:
+# nas stacks do Portainer os caminhos relativos não existem na máquina e o HAProxy ficava sem configuração.
+# Nota: "$$" é o "$" escrito para o Compose não o substituir; o HAProxy lê as variáveis do ambiente do contentor.
 services:
   haproxy1: &haproxy_cloud
     restart: always
@@ -7,8 +10,59 @@ services:
       APP2_ADDR: ${APP2_ADDR:-}
       STATS_USER: ${STATS_USER:-admin}
       STATS_PASSWORD: ${STATS_PASSWORD:?falta STATS_PASSWORD}
-    volumes:
-      - ../cloud/haproxy.cloud.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    # tira o ficheiro montado que vem do compose/haproxy.yml
+    volumes: !reset []
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/haproxy.cfg <<'EOF'
+        global
+            log stdout format raw local0
+            maxconn 2000
+
+        # DNS interno do Docker
+        resolvers docker
+            nameserver dns 127.0.0.11:53
+            hold valid 10s
+
+        defaults
+            mode http
+            log global
+            option httplog
+            option forwardfor
+            # se um servidor recusar a ligação, tenta noutro
+            option redispatch
+            retries 2
+            timeout connect 3s
+            timeout client  30s
+            timeout server  30s
+            timeout check   2s
+            default-server check inter 2s fall 2 rise 2 init-addr last,libc,none resolvers docker
+
+        frontend http_front
+            bind *:80
+            # diz que servidor respondeu (demo D2)
+            http-response set-header X-Servidor %s
+            default_backend web_servers
+
+        frontend stats
+            bind *:8404
+            stats enable
+            stats uri /stats
+            stats refresh 2s
+            stats auth "$${STATS_USER}:$${STATS_PASSWORD}"
+
+        backend web_servers
+            balance roundrobin
+            option httpchk GET /api/health
+            http-check expect status 200
+            server servidor1 "$${APP1_ADDR}"
+        .if strneq("$${APP2_ADDR}","")
+            server servidor2 "$${APP2_ADDR}"
+        .endif
+        EOF
+        exec haproxy -f /tmp/haproxy.cfg
     networks:
       clinica_net:
         # nome comum aos dois HAProxy: o túnel liga-se a "haproxy" e o Docker escolhe um dos dois
