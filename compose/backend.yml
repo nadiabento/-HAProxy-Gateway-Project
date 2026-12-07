@@ -18,6 +18,12 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       SESSION_SECRET: ${SESSION_SECRET}
+      APP_URL: ${APP_URL:-http://192.168.56.10}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Clínica PRC}
     ports:
       - "127.0.0.1:3000:3000"
     networks:
@@ -26,3 +32,4 @@ services:
 networks:
   clinica_net:
     name: clinica_net
+

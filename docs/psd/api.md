@@ -26,6 +26,10 @@ Uma pessoa pode ter mais de um perfil.
 
 O seed também cria 4 técnicas: Ultrassons, TENS, Mobilização articular e Cinesiterapia.
 
+## Contas novas e ativação
+
+Quem cria uma conta (paciente, fisioterapeuta ou funcionário) pode **não** enviar `password`. Nesse caso a conta fica `pendente`, a pessoa recebe um email com um link (`/ativar-conta?token=...`) e define ela própria a palavra-passe em `POST /api/auth/ativar-conta`. Enquanto estiver `pendente`, o login responde 403.
+
 ## Códigos de erro
 
 Todos os erros vêm em JSON.
@@ -42,6 +46,8 @@ Todos os erros vêm em JSON.
 
 Nos campos numéricos (`pacienteId`, `fisioterapeutaId`, `tecnicaId`) o valor tem de ser **número** no JSON (`1`, não `"1"`).
 
+**Atenção:** as rotas de **utilizadores** (funcionários) respondem com as chaves `error` e `message` (em inglês) em vez de `erro`. Ver a secção respetiva.
+
 ---
 
 ## Autenticação
@@ -57,10 +63,22 @@ Resposta **200**:
   "utilizador": { "id": 1, "nome": "Admin Principal", "email": "admin@prc.pt", "estado": "ativo", "perfis": ["administrador"] }
 }
 ```
-Erros: 400 (email ou password em falta), 401 (credenciais inválidas), 403 (conta `pendente` ou `inativo`). O token dura 8 horas.
+Erros: 400 (email ou password em falta), 401 (credenciais inválidas), 403 (conta `pendente`, com a mensagem "Conta pendente de ativação", ou `inativo`). A duração do token é a de `JWT_EXPIRES_IN` (por defeito 8 horas).
 
 ### GET /api/auth/me
 Requer token. Devolve `{ id, nome, email, contacto, estado, perfis }` do utilizador autenticado.
+
+### PUT /api/auth/me
+Requer token. Atualiza os dados da própria conta. *(Corpo a confirmar.)*
+
+### PUT /api/auth/me/password
+Requer token. Muda a palavra-passe da própria conta. *(Corpo a confirmar.)*
+
+### POST /api/auth/ativar-conta
+Público. Corpo: `{ "token": "...", "password": "..." }` (palavra-passe com pelo menos 8 caracteres). O token vem no link do email (`/ativar-conta?token=...`), é de **uso único** e vale **48 horas**. Ativa a conta se estava `pendente`. Respostas: 200 (`{ "mensagem": "Palavra-passe definida. Já pode iniciar sessão." }`), 400 (link inválido ou expirado, ou palavra-passe curta).
+
+### POST /api/auth/recuperar
+Público. Corpo: `{ "email": "..." }`. Envia por email um link para definir uma nova palavra-passe (ou para ativar a conta, se estava `pendente`). Responde **sempre 200** com a mesma mensagem, exista o email ou não, para não revelar quem tem conta. Limite de 3 pedidos por hora por email. Cada novo pedido invalida o link anterior.
 
 ### GET /api/health
 Público. Devolve sempre 200: `{ "status": "ok", "vm": "vm1", "db": "up" }` (`db` pode ser `down`). `vm` indica que VM respondeu.
@@ -101,7 +119,7 @@ Um paciente que peça `GET /api/pacientes/:id` de outra pessoa recebe **403**.
   "dadosPessoais": { "id": 4, "utilizadorId": 4, "nome": "Paula Paciente", "email": "paciente@prc.pt" }
 }
 ```
-`GET /api/pacientes/:id` devolve só o objeto com `dadosPessoais` (sem os campos soltos). No `POST`, a data de nascimento pode vir como `dataNascimento` ou `data_nascimento`.
+`GET /api/pacientes/:id` devolve só o objeto com `dadosPessoais` (sem os campos soltos). No `POST` e no `PUT`, a data de nascimento pode vir como `dataNascimento` ou `data_nascimento`.
 
 **POST /api/pacientes** — corpo:
 
@@ -114,7 +132,7 @@ Um paciente que peça `GET /api/pacientes/:id` de outra pessoa recebe **403**.
 | morada | string | não |
 | password | string | não |
 
-Se enviares `password`, a conta fica `ativa` e a pessoa já pode fazer login. Sem `password`, fica `pendente` (não consegue entrar). Respostas: **201** (paciente criado), 400, 409 (email já existe).
+Se enviares `password`, a conta fica `ativa` e a pessoa já pode fazer login. Sem `password`, a conta fica `pendente` e a pessoa recebe um email com o link para definir a palavra-passe (`/ativar-conta`). Respostas: **201** (paciente criado), 400, 409 (email já existe).
 
 **PUT /api/pacientes/:id** — corpo com qualquer um de `nome`, `email`, `contacto`, `dataNascimento`, `morada`. Respostas: 200, 400, 404, 409.
 
@@ -265,7 +283,7 @@ Todas as rotas exigem token e perfil `administrador`, `rececionista` ou `fisiote
 | morada | string | não |
 | password | string | não |
 
-Com `password`, a conta fica `ativa` e a pessoa já pode fazer login. Sem `password`, fica `pendente`. Respostas: **201**, 400, 403, 409 (email já existe).
+Com `password`, a conta fica `ativa` e a pessoa já pode fazer login. Sem `password`, a conta fica `pendente` e a pessoa recebe um email com o link para definir a palavra-passe (`/ativar-conta`). Respostas: **201**, 400, 403, 409 (email já existe).
 
 **PUT /api/fisioterapeutas/:id** — corpo com qualquer um de `nome`, `email`, `contacto`, `dataNascimento`, `morada`, `especialidade`. Respostas: 200, 400, 403, 404, 409.
 
@@ -273,6 +291,50 @@ Com `password`, a conta fica `ativa` e a pessoa já pode fazer login. Sem `passw
 
 ---
 
+## Utilizadores (funcionários)
+
+Gestão de fisioterapeutas, rececionistas e administradores como contas de utilizador. Todas as rotas exigem token e perfil `administrador`.
+
+**Atenção:** estas rotas respondem com `{ "message": "..." }` em caso de sucesso e `{ "error": "..." }` em caso de erro (chaves em inglês), ao contrário das restantes, que usam `erro`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/utilizadores` | Lista os funcionários (exclui os pacientes) |
+| POST | `/api/utilizadores` | Cria funcionário |
+| PUT | `/api/utilizadores/:id` | Edita funcionário |
+| DELETE | `/api/utilizadores/:id` | Elimina funcionário |
+
+**GET /api/utilizadores** devolve, para cada funcionário:
+```json
+{
+  "id": 3, "estado": "ativo", "nome": "Filipe Fisio", "email": "fisio@prc.pt",
+  "contacto": null, "morada": null, "data_nascimento": null,
+  "especialidade": "Musculoesquelética", "tipo": "fisioterapeuta"
+}
+```
+`tipo` é o nome do perfil (`administrador`, `rececionista` ou `fisioterapeuta`). `especialidade` só tem valor nos fisioterapeutas.
+
+**POST /api/utilizadores** — corpo:
+
+| Campo | Tipo | Obrigatório |
+|---|---|---|
+| nome | string | sim |
+| email | string | sim (único) |
+| tipo | string `fisioterapeuta` ou `rececionista` | sim |
+| especialidade | string | não (só para fisioterapeutas) |
+| contacto | string | não |
+| dataNascimento | string `AAAA-MM-DD` | não (também aceita `data_nascimento`) |
+| morada | string | não |
+| password | string | não |
+
+Com `password`, a conta fica `ativa`. Sem `password`, fica `pendente` e a pessoa recebe um email para definir a palavra-passe (`/ativar-conta`). Respostas: **201** `{ "message": "Funcionário criado com sucesso!" }`, 409 (email já existe), 500.
+
+**PUT /api/utilizadores/:id** — corpo com qualquer um de `nome`, `email`, `contacto`, `morada`, `dataNascimento`, `tipo`, `especialidade` (a palavra-passe não se altera aqui). Um administrador não muda de cargo. Respostas: **200** `{ "message": "Atualizado com sucesso!" }`, 404, 409 (email já existe, ou fisioterapeuta com consultas que tenta mudar de cargo), 500.
+
+**DELETE /api/utilizadores/:id** — respostas: **200** `{ "message": "Eliminado." }`, 404, 500 (inclui o caso de um fisioterapeuta com consultas associadas, que não pode ser eliminado).
+
+---
+
 ## Rotas de outros módulos
 
-Os endpoints de **utilizadores** e **rececionistas** não estão neste documento (têm outros responsáveis). Quando estiverem prontos, acrescentam-se aqui.
+Os endpoints de **rececionistas** (`/api/rececionistas`) ainda não estão disponíveis. Quando estiverem prontos, acrescentam-se aqui.
