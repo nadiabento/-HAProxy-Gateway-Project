@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 const { Utilizador } = require("../models");
 
 const VALIDADE_HORAS = 48;
@@ -6,19 +7,32 @@ const hashToken = (t) => crypto.createHash("sha256").update(t).digest("hex");
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// Envio por SMTP com uma conta Google criada só para o projeto (palavra-passe de app).
+// .env: SMTP_USER=conta@gmail.com  SMTP_PASS=palavra-passe de app (16 letras)
+let transporte = null;
+function obterTransporte() {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
+  if (!transporte) {
+    transporte = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.gmail.com",
+      port: Number(process.env.SMTP_PORT || 465),
+      secure: Number(process.env.SMTP_PORT || 465) === 465, // 465 = SSL; 587 = STARTTLS
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS.replace(/\s/g, "") },
+    });
+  }
+  return transporte;
+}
+
 async function enviarEmail({ para, nome, assunto, html }) {
-  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) return false;
-  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: { "api-key": process.env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      sender: { name: process.env.MAIL_FROM_NAME || "Clínica PRC", email: process.env.MAIL_FROM },
-      to: [{ email: para, name: nome }],
-      subject: assunto,
-      htmlContent: html,
-    }),
+  const t = obterTransporte();
+  if (!t) return false;
+  await t.sendMail({
+    // O Gmail obriga a que o remetente seja a própria conta
+    from: { name: process.env.MAIL_FROM_NAME || "Clínica PRC", address: process.env.SMTP_USER },
+    to: { name: nome, address: para },
+    subject: assunto,
+    html,
   });
-  if (!r.ok) throw new Error(`Brevo respondeu ${r.status}`);
   return true;
 }
 
@@ -43,8 +57,8 @@ async function enviarConvite({ utilizadorId, nome, email, tipo = "ativacao" }) {
       `<p><a href="${link}">${link}</a></p><p>Se não estava à espera deste email, ignore-o.</p>`;
     const enviado = await enviarEmail({ para: email, nome, assunto, html });
     if (!enviado) {
-      if (process.env.NODE_ENV !== "production") console.log(`[mail] Brevo não configurado. Link para ${email}: ${link}`);
-      else console.warn("[mail] não enviado: BREVO_API_KEY ou MAIL_FROM em falta");
+      if (process.env.NODE_ENV !== "production") console.log(`[mail] SMTP não configurado. Link para ${email}: ${link}`);
+      else console.warn("[mail] não enviado: SMTP_USER ou SMTP_PASS em falta");
     }
     return enviado;
   } catch (e) {
