@@ -24,6 +24,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Clínica PRC}
+      REDIS_HOST: ${REDIS_HOST:-}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
       - "127.0.0.1:3000:3000"
     networks:
@@ -32,4 +35,3 @@ services:
 networks:
   clinica_net:
     name: clinica_net
-
