@@ -54,5 +54,5 @@ bash cloud/db/restore.sh ~/dados/backups/clinica-....sql.gz
 ## Decisões
 
 - Terraform não é usado: o servidor é dado pela universidade, não há API para o criar.
-- Cloudflare: só faz sentido se houver domínio próprio (a confirmar; ver `cloud/cloudflare.md`).
+- Cloudflare: Quick Tunnels, sem domínio próprio (ver `cloud/cloudflare.md`).
 - O D1 (failover do VIP) é demonstrado no PC, a não ser que o servidor permita um VIP (a confirmar).
