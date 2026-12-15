@@ -53,6 +53,9 @@ export default function NovoPacienteModal({ onFechar, onCriado }) {
         <h2 className="modal-title modal-header">Registar Paciente</h2>
         <form onSubmit={criar}>
           <CamposPaciente dados={dados} setDados={setDados} />
+          <p className="modal-text" style={{ textAlign: 'left', fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-4)' }}>
+            O paciente vai receber um e-mail com um link para definir a palavra-passe e ativar a conta.
+          </p>
           <div className="btn-row">
             <button type="button" className="btn btn-secondary" onClick={onFechar}>Cancelar</button>
             <button type="submit" className="btn btn-primary" disabled={aGuardar}>Criar</button>

@@ -1,0 +1,26 @@
+# Prometheus: vai buscar as métricas da API e dos HAProxy das duas VMs.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  # API Node (passa pelo NGINX de cada VM, porta 8080)
+  - job_name: api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["192.168.56.11:8080"]
+        labels: { vm: vm1 }
+      - targets: ["192.168.56.12:8080"]
+        labels: { vm: vm2 }
+
+  # HAProxy: haproxy1 na porta 8404 e haproxy2 na 8405 de cada VM
+  - job_name: haproxy
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["192.168.56.11:8404"]
+        labels: { vm: vm1, haproxy: haproxy1 }
+      - targets: ["192.168.56.11:8405"]
+        labels: { vm: vm1, haproxy: haproxy2 }
+      - targets: ["192.168.56.12:8404"]
+        labels: { vm: vm2, haproxy: haproxy1 }
+      - targets: ["192.168.56.12:8405"]
+        labels: { vm: vm2, haproxy: haproxy2 }

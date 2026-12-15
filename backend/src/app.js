@@ -51,6 +51,7 @@ app.get("/metrics", async (req, res) => {
 // ---- rotas (cada dono acrescenta a sua linha quando o ficheiro existir) ----
 app.use("/api", require("./routes/health")); // Jessica (versão provisória da Nadia)
 app.use("/api/auth", require("./routes/auth")); // Nadia
+app.use("/api/auth", require("./routes/ativacao"));
 app.use("/api/utilizadores", require("./routes/utilizadores"));
 app.use('/api/fisioterapeutas', require('./routes/fisioterapeutas'));  // Jéssica
 app.use("/api/pacientes", require("./routes/pacientes")); // Jessica

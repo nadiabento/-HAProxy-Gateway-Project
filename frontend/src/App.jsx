@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import LoginView from './views/LoginView';
+import AtivarContaView from './views/AtivarContaView';
 import DashboardView from './views/DashboardView';
 import Sidebar from './components/Sidebar';
 import RotaPrivada from './components/RotaPrivada';
@@ -11,8 +12,9 @@ export default function App() {
   return (
     <Router>
       <Routes>
-        {/* Ecrã público */}
+        {/* Ecrãs públicos */}
         <Route path="/" element={<LoginView />} />
+        <Route path="/ativar-conta" element={<AtivarContaView />} />
 
         {/* Ecrãs privados: sem sessão iniciada voltam ao login */}
         <Route element={<RotaPrivada><Sidebar /></RotaPrivada>}>

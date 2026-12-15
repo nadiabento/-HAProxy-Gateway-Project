@@ -12,6 +12,25 @@ export default function LoginView() {
   const sessaoExpirada = new URLSearchParams(location.search).get('sessao') === 'expirada';
   const [password, setPassword] = useState('');
   const navigate = useNavigate(); // <-- 2. Inicializar o navigate
+  // "Esqueci-me da palavra-passe": pede um link por email (POST /api/auth/recuperar)
+  const [modoRecuperar, setModoRecuperar] = useState(false);
+  const [recuperarMsg, setRecuperarMsg] = useState('');
+  const [aEnviar, setAEnviar] = useState(false);
+
+  const pedirLink = async (e) => {
+    e.preventDefault();
+    setAEnviar(true);
+    try {
+      const { data } = await axios.post('/api/auth/recuperar', { email });
+      setRecuperarMsg(data.mensagem);
+    } catch (error) {
+      setRecuperarMsg(error.response?.data?.erro || 'Não foi possível enviar o pedido. Tente mais tarde.');
+    } finally {
+      setAEnviar(false);
+    }
+  };
+
+  const mudarModo = (recuperar) => { setModoRecuperar(recuperar); setRecuperarMsg(''); };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -65,41 +84,70 @@ export default function LoginView() {
         )}
         {contaAtivada && (
           <p className="badge badge-success" style={{ textTransform: 'none', marginBottom: 'var(--space-6)' }}>
-            Conta ativada. Entre com a palavra-passe que escolheu.
+            Palavra-passe definida. Já pode iniciar sessão.
           </p>
         )}
 
-        <form onSubmit={handleLogin}>
-          <div className="field">
-            <label htmlFor="email">E-mail</label>
-            <input
-              className="input"
-              type="email"
-              id="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="exemplo@clinica.pt"
-              required
-            />
-          </div>
+        {modoRecuperar ? (
+          <form onSubmit={pedirLink}>
+            <p className="modal-text" style={{ marginBottom: 'var(--space-6)' }}>
+              Indique o seu e-mail. Se existir uma conta, recebe um link para definir a palavra-passe.
+            </p>
+            <div className="field">
+              <label htmlFor="email-rec">E-mail</label>
+              <input className="input" type="email" id="email-rec" value={email}
+                onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@clinica.pt" required />
+            </div>
+            {recuperarMsg && (
+              <p className="badge badge-success" style={{ textTransform: 'none', marginBottom: 'var(--space-4)' }}>{recuperarMsg}</p>
+            )}
+            <button type="submit" className="btn btn-primary btn-block" disabled={aEnviar}>
+              {aEnviar ? 'A enviar...' : 'Enviar link'}
+            </button>
+            <button type="button" className="btn btn-secondary btn-block" style={{ marginTop: 'var(--space-2)' }} onClick={() => mudarModo(false)}>
+              Voltar ao início de sessão
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleLogin}>
+            <div className="field">
+              <label htmlFor="email">E-mail</label>
+              <input
+                className="input"
+                type="email"
+                id="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="exemplo@clinica.pt"
+                required
+              />
+            </div>
 
-          <div className="field">
-            <label htmlFor="password">Palavra-passe</label>
-            <input
-              className="input"
-              type="password"
-              id="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-            />
-          </div>
+            <div className="field">
+              <label htmlFor="password">Palavra-passe</label>
+              <input
+                className="input"
+                type="password"
+                id="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+              />
+            </div>
 
-          <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: 'var(--space-2)' }}>
-            Entrar
+            <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: 'var(--space-2)' }}>
+              Entrar
+            </button>
+          </form>
+        )}
+
+        {!modoRecuperar && (
+          <button type="button" onClick={() => mudarModo(true)}
+            style={{ marginTop: 'var(--space-4)', background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: 'var(--font-size-sm)' }}>
+            Esqueci-me da palavra-passe
           </button>
-        </form>
+        )}
       </div>
     </div>
   );

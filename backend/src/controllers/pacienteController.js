@@ -1,9 +1,12 @@
 const bcrypt = require("bcrypt");
 const { sequelize, Utilizador, DadosPessoais, Paciente, Consulta } = require("../models");
 const { soFisioterapeuta, meuFisioterapeutaId } = require("../utils/escopoFisioterapeuta");
+const { enviarConvite } = require("../utils/ativacao");
 
 const incluir = [{ model: DadosPessoais, as: "dadosPessoais" }];
 const STAFF = ["administrador", "rececionista", "fisioterapeuta"];
+
+
 
 exports.listar = async (req, res, next) => {
   try {
@@ -86,6 +89,9 @@ exports.criar = async (req, res, next) => {
     );
 
     await t.commit();
+        if (!password) {
+      await enviarConvite({ utilizadorId: u.id, nome, email: dp.email, tipo: "ativacao" });
+    }
     res.status(201).json(await Paciente.findByPk(pac.id, { include: incluir }));
   } catch (e) {
     await t.rollback();
