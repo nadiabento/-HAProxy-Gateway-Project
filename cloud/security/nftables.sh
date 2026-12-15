@@ -19,8 +19,8 @@ esac
 
 # Regras opcionais (só se houver portas)
 REGRA_PUBLICAS=""
-[ -n "$PUBLICAS" ] && REGRA_PUBLICAS="ct status dnat ct original proto-dst { $PUBLICAS } accept"
-REGRA_ADMIN="ct status dnat ip saddr $ADMIN ct original proto-dst { $SO_ADMIN } accept"
+[ -n "$PUBLICAS" ] && REGRA_PUBLICAS="ct status dnat meta l4proto tcp ct original proto-dst { $PUBLICAS } accept"
+REGRA_ADMIN="ct status dnat ip saddr $ADMIN meta l4proto tcp ct original proto-dst { $SO_ADMIN } accept"
 
 # Só mexe na tabela "filtro" (não apaga as regras do Docker)
 cat > /etc/nftables.conf <<EOF
