@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, Calendar, LogOut, Briefcase } from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, LogOut, Briefcase, ClipboardList } from 'lucide-react';
 import logo from '../assets/logo-prc.jpg';
 import ConfirmModal from './ConfirmModal';
 import ContaModal from './ContaModal';
 import { iniciais, nomeCargo } from '../utils/conta';
-import { perfisDaSessao } from '../utils/sessao';
+import { perfisDaSessao, eSoPaciente } from '../utils/sessao';
 import './Sidebar.css';
 
 export default function Sidebar() {
@@ -47,6 +47,8 @@ export default function Sidebar() {
 
   // O link Funcionários só aparece ao administrador (a página e a API também o verificam)
   const isAdmin = perfisDaSessao().includes('administrador');
+  // O paciente tem um menu só seu: não vê Dashboard, Pacientes nem Consultas da clínica
+  const paciente = eSoPaciente();
 
   return (
     <div className="layout">
@@ -59,21 +61,29 @@ export default function Sidebar() {
 
         <nav>
           <p className="sidebar-section-label">Menu Principal</p>
-          <Link to="/dashboard" className={getLinkClass('/dashboard')}>
-            <LayoutDashboard size={20} /> Dashboard
-          </Link>
-          <Link to="/pacientes" className={getLinkClass('/pacientes')}>
-            <Users size={20} /> Pacientes
-          </Link>
-          <Link to="/consultas" className={getLinkClass('/consultas')}>
-            <Calendar size={20} /> Consultas
-          </Link>
-
-          {/* Só o administrador vê o link de Funcionários */}
-          {isAdmin && (
-            <Link to="/funcionarios" className={getLinkClass('/funcionarios')}>
-              <Briefcase size={20} /> Funcionários
+          {paciente ? (
+            <Link to="/minhas-consultas" className={getLinkClass('/minhas-consultas')}>
+              <ClipboardList size={20} /> Minhas consultas
             </Link>
+          ) : (
+            <>
+              <Link to="/dashboard" className={getLinkClass('/dashboard')}>
+                <LayoutDashboard size={20} /> Dashboard
+              </Link>
+              <Link to="/pacientes" className={getLinkClass('/pacientes')}>
+                <Users size={20} /> Pacientes
+              </Link>
+              <Link to="/consultas" className={getLinkClass('/consultas')}>
+                <Calendar size={20} /> Consultas
+              </Link>
+
+              {/* Só o administrador vê o link de Funcionários */}
+              {isAdmin && (
+                <Link to="/funcionarios" className={getLinkClass('/funcionarios')}>
+                  <Briefcase size={20} /> Funcionários
+                </Link>
+              )}
+            </>
           )}
         </nav>
 

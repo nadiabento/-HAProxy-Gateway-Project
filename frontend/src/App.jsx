@@ -7,6 +7,8 @@ import RotaPrivada from './components/RotaPrivada';
 import FuncionariosView from './views/FuncionariosView';
 import PacientesView from './views/PacientesView';
 import ConsultasView from './views/ConsultasView';
+import MinhasConsultasView from './views/MinhasConsultasView';
+import { PERFIS_STAFF } from './utils/sessao';
 
 export default function App() {
   return (
@@ -18,10 +20,14 @@ export default function App() {
 
         {/* Ecrãs privados: sem sessão iniciada voltam ao login */}
         <Route element={<RotaPrivada><Sidebar /></RotaPrivada>}>
-          <Route path="/dashboard" element={<DashboardView />} />
-          <Route path="/pacientes" element={<PacientesView />} />
+          {/* Portal da equipa (admin, receção, fisioterapeutas). Um paciente que tente abrir estes endereços vai para /minhas-consultas */}
+          <Route path="/dashboard" element={<RotaPrivada perfis={PERFIS_STAFF}><DashboardView /></RotaPrivada>} />
+          <Route path="/pacientes" element={<RotaPrivada perfis={PERFIS_STAFF}><PacientesView /></RotaPrivada>} />
+          <Route path="/consultas" element={<RotaPrivada perfis={PERFIS_STAFF}><ConsultasView /></RotaPrivada>} />
           <Route path="/funcionarios" element={<RotaPrivada perfis={['administrador']}><FuncionariosView /></RotaPrivada>} />
-          <Route path="/consultas" element={<ConsultasView />} />
+
+          {/* Área do paciente: só as suas consultas, só leitura */}
+          <Route path="/minhas-consultas" element={<RotaPrivada perfis={['paciente']}><MinhasConsultasView /></RotaPrivada>} />
         </Route>
 
         {/* Qualquer outro endereço vai para o início */}
