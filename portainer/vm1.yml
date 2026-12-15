@@ -1,0 +1,168 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis-master
+    restart: always
+    command:
+      [
+        "redis-server",
+        "--requirepass",
+        "${REDIS_PASSWORD}",
+        "--appendonly",
+        "yes",
+      ]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - clinica_net
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    container_name: clinica-backend
+    image: ghcr.io/nadiabento/clinica-backend:latest
+    restart: always
+    mem_limit: 256m
+    cpus: 1.0
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      VM_NAME: vm1
+      API_PORT: 3000
+      NODE_ENV: production
+      RUN_MIGRATIONS: "true"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      SESSION_SECRET: ${SESSION_SECRET}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - clinica_net
+    logging: *logs
+
+  frontend:
+    container_name: clinica-frontend
+    image: ghcr.io/nadiabento/clinica-frontend:latest
+    restart: always
+    ports:
+      - "8080:80"
+    networks:
+      - clinica_net
+    logging: *logs
+
+  haproxy1: &haproxy_node
+    image: haproxy:alpine
+    container_name: haproxy1
+    restart: always
+    environment:
+      APP1_ADDR: ${APP1_ADDR:-192.168.1.203:8080}
+      APP2_ADDR: ${APP2_ADDR:-192.168.1.217:8080}
+      STATS_USER: ${STATS_USER:-admin}
+      STATS_PASSWORD: ${STATS_PASSWORD}
+    ports:
+      - "80:80"
+      - "8404:8404"
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/haproxy.cfg <<'EOF'
+        global
+            log stdout format raw local0
+            maxconn 2000
+
+        resolvers docker
+            nameserver dns 127.0.0.11:53
+            hold valid 10s
+
+        defaults
+            mode http
+            log global
+            option httplog
+            option forwardfor
+            option redispatch
+            retries 2
+            timeout connect 3s
+            timeout client  30s
+            timeout server  30s
+            timeout check   2s
+            default-server check inter 2s fall 2 rise 2 init-addr last,libc,none resolvers docker
+
+        frontend http_front
+            bind *:80
+            http-response set-header X-Servidor %s
+            default_backend web_servers
+
+        frontend stats
+            bind *:8404
+            stats enable
+            stats uri /stats
+            stats refresh 2s
+            stats auth "$${STATS_USER}:$${STATS_PASSWORD}"
+
+        backend web_servers
+            balance roundrobin
+            option httpchk GET /api/health
+            http-check expect status 200
+            server servidor1 "$${APP1_ADDR}"
+        .if strneq("$${APP2_ADDR}","")
+            server servidor2 "$${APP2_ADDR}"
+        .endif
+        EOF
+        exec haproxy -f /tmp/haproxy.cfg
+    networks:
+      clinica_net:
+        aliases:
+          - haproxy
+    logging: *logs
+
+  haproxy2:
+    <<: *haproxy_node
+    container_name: haproxy2
+    ports:
+      - "81:80"
+      - "8405:8404"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: always
+    command: tunnel --no-autoupdate --url http://haproxy:80
+    networks:
+      - clinica_net
+    logging: *logs
+
+  cloudflared-stats:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared-stats
+    restart: always
+    command: tunnel --no-autoupdate --url http://haproxy1:8404
+    networks:
+      - clinica_net
+    logging: *logs
+
+volumes:
+  redis_data:
+    name: clinica_redis_data
+
+networks:
+  clinica_net:
+    name: clinica_net
