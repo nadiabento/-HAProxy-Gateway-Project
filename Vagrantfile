@@ -4,6 +4,8 @@ Vagrant.configure("2") do |config|
 
   # Corrige timeouts de SSH no Windows
   config.ssh.forward_agent = false
+  config.ssh.keys_only = true
+  config.ssh.insert_key = false
   config.vm.boot_timeout = 600
 
   {

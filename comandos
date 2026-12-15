@@ -1,0 +1,5 @@
+vagrant up vm1
+vagrant status
+
+vagrant ssh vm1
+docker ps
