@@ -7,16 +7,17 @@ const hashToken = (t) => crypto.createHash("sha256").update(t).digest("hex");
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// Envio por SMTP com uma conta Google criada só para o projeto (palavra-passe de app).
-// .env: SMTP_USER=conta@gmail.com  SMTP_PASS=palavra-passe de app (16 letras)
+// Envio por Gmail SMTP com a conta Google do projeto (palavra-passe de app, 16 letras).
+// .env: SMTP_USER=conta@gmail.com  SMTP_PASS=palavra-passe de app
 let transporte = null;
 function obterTransporte() {
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
   if (!transporte) {
+    const porta = Number(process.env.SMTP_PORT || 465);
     transporte = nodemailer.createTransport({
       host: process.env.SMTP_HOST || "smtp.gmail.com",
-      port: Number(process.env.SMTP_PORT || 465),
-      secure: Number(process.env.SMTP_PORT || 465) === 465, // 465 = SSL; 587 = STARTTLS
+      port: porta,
+      secure: porta === 465, // 465 = SSL; 587 = STARTTLS
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS.replace(/\s/g, "") },
     });
   }
@@ -27,7 +28,6 @@ async function enviarEmail({ para, nome, assunto, html }) {
   const t = obterTransporte();
   if (!t) return false;
   await t.sendMail({
-    // O Gmail obriga a que o remetente seja a própria conta
     from: { name: process.env.MAIL_FROM_NAME || "Clínica PRC", address: process.env.SMTP_USER },
     to: { name: nome, address: para },
     subject: assunto,
@@ -56,10 +56,9 @@ async function enviarConvite({ utilizadorId, nome, email, tipo = "ativacao" }) {
       `Para ${ativacao ? "a ativar" : "a definir"}, abra o link (válido ${VALIDADE_HORAS} horas):</p>` +
       `<p><a href="${link}">${link}</a></p><p>Se não estava à espera deste email, ignore-o.</p>`;
     const enviado = await enviarEmail({ para: email, nome, assunto, html });
-    if (!enviado) {
-      if (process.env.NODE_ENV !== "production") console.log(`[mail] SMTP não configurado. Link para ${email}: ${link}`);
-      else console.warn("[mail] não enviado: SMTP_USER ou SMTP_PASS em falta");
-    }
+    if (enviado) console.log(`[mail] enviado para ${email}`);
+    else if (process.env.NODE_ENV !== "production") console.log(`[mail] SMTP não configurado. Link para ${email}: ${link}`);
+    else console.warn("[mail] não enviado: SMTP_USER ou SMTP_PASS em falta no .env");
     return enviado;
   } catch (e) {
     console.error("[mail] falhou:", e.message);
