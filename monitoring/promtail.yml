@@ -1,0 +1,23 @@
+# Promtail (em cada VM): lê os registos dos contentores e envia-os para o Loki.
+# ${LOKI_URL} e ${VM_NAME} vêm das variáveis do contentor.
+server:
+  http_listen_port: 9080
+
+positions:
+  filename: /positions/positions.yaml
+
+clients:
+  - url: ${LOKI_URL}/loki/api/v1/push
+
+scrape_configs:
+  - job_name: docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 10s
+    relabel_configs:
+      # nome do contentor sem a barra inicial
+      - source_labels: ["__meta_docker_container_name"]
+        regex: "/(.*)"
+        target_label: container
+      - target_label: vm
+        replacement: ${VM_NAME}

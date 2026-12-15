@@ -1,0 +1,18 @@
+# Promtail: um por VM (vm1 e vm2 e vm3). Envia os registos dos contentores para o Loki.
+services:
+  promtail:
+    image: grafana/promtail:3.4.2
+    container_name: promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail.yml -config.expand-env=true
+    environment:
+      VM_NAME: ${VM_NAME:-vm1}
+      # 192.168.56.1 é o computador de gestão visto pelas VMs (rede do VirtualBox)
+      LOKI_URL: ${LOKI_URL:-http://192.168.56.1:3100}
+    volumes:
+      - ../monitoring/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail_positions:/positions
+
+volumes:
+  promtail_positions:

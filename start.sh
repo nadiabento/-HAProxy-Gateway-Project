@@ -38,6 +38,8 @@ sobe vm1 true  compose/backend.yml compose/frontend.yml compose/haproxy.yml
 sobe vm1 true  extensions/e3-redis-sessions/compose.redis.yml
 sobe vm2 false compose/backend.yml compose/frontend.yml compose/haproxy.yml
 sobe vm2 false extensions/e3-redis-sessions/compose.redis-replica.yml
+sobe vm1 true  compose/promtail.yml
+sobe vm2 false compose/promtail.yml
 
 # 3) Réplica da MariaDB na vm2 (só se o ficheiro tiver conteúdo)
 echo "[3/4] Réplica da base de dados..."
