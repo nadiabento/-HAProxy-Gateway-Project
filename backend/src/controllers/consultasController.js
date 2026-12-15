@@ -12,6 +12,22 @@ const incluir = [
   { model: Tecnica, as: "tecnicas" },
 ];
 
+// O paciente só recebe o que precisa de ver: data, estado, diagnóstico, técnicas
+// e o NOME do fisioterapeuta. As notas internas da equipa (evolução clínica e
+// observações) e os contactos/moradas do fisioterapeuta não saem da API.
+function paraPaciente(c) {
+  const j = c.toJSON();
+  delete j.evolucaoClinica;
+  delete j.observacoes;
+  j.fisioterapeuta = j.fisioterapeuta
+    ? { id: j.fisioterapeuta.id, dadosPessoais: { nome: j.fisioterapeuta.dadosPessoais?.nome } }
+    : null;
+  j.paciente = j.paciente
+    ? { id: j.paciente.id, dadosPessoais: { nome: j.paciente.dadosPessoais?.nome } }
+    : null;
+  return j;
+}
+
 // id do paciente que corresponde ao utilizador autenticado
 async function meuPacienteId(req) {
   const p = await Paciente.findOne({
@@ -45,14 +61,15 @@ exports.listar = async (req, res, next) => {
     // O fisioterapeuta só vê as suas consultas (ignora qualquer filtro que venha no pedido)
     if (soFisioterapeuta(req)) where.fisioterapeutaId = (await meuFisioterapeutaId(req)) ?? -1;
     if (req.query.estado) where.estado = req.query.estado;
-    res.json(await Consulta.findAll({ where, include: incluir, order: [["dataHora", "DESC"]] }));
+    const lista = await Consulta.findAll({ where, include: incluir, order: [["dataHora", "DESC"]] });
+    res.json(eStaff(req) ? lista : lista.map(paraPaciente));
   } catch (e) { next(e); }
 };
 
 exports.obter = async (req, res, next) => {
   try {
     const c = await carregar(req, res);
-    if (c) res.json(c);
+    if (c) res.json(eStaff(req) ? c : paraPaciente(c));
   } catch (e) { next(e); }
 };
 

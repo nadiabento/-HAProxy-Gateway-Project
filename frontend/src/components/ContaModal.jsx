@@ -3,11 +3,14 @@ import axios from 'axios';
 import { UserRound, KeyRound, X } from 'lucide-react';
 import DatePicker from './DatePicker';
 import { iniciais, nomeCargo } from '../utils/conta';
+import { eSoPaciente } from '../utils/sessao';
 
 // ---------------------------------------------------------------
 // Modal "A minha conta": o utilizador vê e altera os seus dados
 // e muda a palavra-passe. Abre ao clicar no nome, na sidebar.
 // <ContaModal onFechar={() => ...} onAtualizado={(dados) => ...} />
+// O paciente só vê os seus dados (quem os altera é a receção);
+// pode apenas mudar a sua palavra-passe.
 // ---------------------------------------------------------------
 
 const API = '/api/auth';
@@ -25,7 +28,18 @@ function Aviso({ tipo, children }) {
   );
 }
 
+// Linha de "rótulo: valor" para os dados só de leitura do paciente
+function Dado({ rotulo, valor }) {
+  return (
+    <div className="field">
+      <span className="field-label">{rotulo}</span>
+      <span style={{ color: 'var(--color-text-strong)' }}>{valor || '-'}</span>
+    </div>
+  );
+}
+
 export default function ContaModal({ onFechar, onAtualizado }) {
+  const soLeitura = eSoPaciente();
   const [separador, setSeparador] = useState('dados');
   const [conta, setConta] = useState(null);
   const [dados, setDados] = useState({ nome: '', email: '', contacto: '', morada: '', data_nascimento: '' });
@@ -113,7 +127,23 @@ export default function ContaModal({ onFechar, onAtualizado }) {
 
         <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>
 
-        {separador === 'dados' ? (
+        {separador === 'dados' && soLeitura ? (
+          <div>
+            <Dado rotulo="Nome Completo" valor={dados.nome} />
+            <Dado rotulo="E-mail" valor={dados.email} />
+            <div className="field-grid">
+              <Dado rotulo="Contacto" valor={dados.contacto} />
+              <Dado rotulo="Data de Nascimento" valor={dados.data_nascimento ? new Date(`${dados.data_nascimento}T00:00:00`).toLocaleDateString('pt-PT') : ''} />
+            </div>
+            <Dado rotulo="Morada" valor={dados.morada} />
+            <p className="modal-text" style={{ fontSize: 'var(--font-size-sm)' }}>
+              Para corrigir algum destes dados, fala com a receção da clínica.
+            </p>
+            <div className="btn-row">
+              <button type="button" className="btn btn-secondary" onClick={onFechar}>Fechar</button>
+            </div>
+          </div>
+        ) : separador === 'dados' ? (
           <form onSubmit={guardarDados}>
             <div className="field"><label>Nome Completo</label><input className="input" type="text" required value={dados.nome} onChange={(e) => setDados({ ...dados, nome: e.target.value })} /></div>
             <div className="field"><label>E-mail</label><input className="input" type="email" required value={dados.email} onChange={(e) => setDados({ ...dados, email: e.target.value })} /></div>

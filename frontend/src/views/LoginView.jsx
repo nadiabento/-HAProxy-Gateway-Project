@@ -2,7 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'; // <-- 1. Importar o hook de navegação
 import logo from '../assets/logo-prc.jpg';
-import { obterToken } from '../utils/sessao';
+import { obterToken, paginaInicial } from '../utils/sessao';
 
 export default function LoginView() {
   const location = useLocation();
@@ -44,8 +44,8 @@ export default function LoginView() {
       // 3. Guarda o token de segurança no navegador
       localStorage.setItem('token', response.data.token);
       
-      // 4. Volta à página que tentou abrir (ou ao dashboard)
-      navigate(location.state?.de || '/dashboard', { replace: true });
+      // 4. Volta à página que tentou abrir (ou à página inicial do seu perfil)
+      navigate(location.state?.de || paginaInicial(), { replace: true });
 
     } catch (error) {
       console.error('Erro ao iniciar sessão:', error);
@@ -54,7 +54,7 @@ export default function LoginView() {
   };
 
   // Já tem sessão iniciada: não precisa de ver o login
-  if (obterToken()) return <Navigate to="/dashboard" replace />;
+  if (obterToken()) return <Navigate to={paginaInicial()} replace />;
 
   return (
     <div style={{

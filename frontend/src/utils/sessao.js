@@ -34,6 +34,19 @@ export function perfisDaSessao() {
   return (payload?.perfis || []).map((p) => String(p).toLowerCase());
 }
 
+// Perfis da equipa da clínica (tudo o que não é paciente)
+export const PERFIS_STAFF = ['administrador', 'rececionista', 'fisioterapeuta'];
+
+// true se a pessoa é só paciente (se também for da equipa, vê o portal da equipa)
+export function eSoPaciente(perfis = perfisDaSessao()) {
+  return perfis.includes('paciente') && !perfis.some((p) => PERFIS_STAFF.includes(p));
+}
+
+// Primeira página depois do login: o paciente tem a sua própria área
+export function paginaInicial() {
+  return eSoPaciente() ? '/minhas-consultas' : '/dashboard';
+}
+
 // Limpa a sessão e volta ao ecrã de login
 export function terminarSessao(motivo) {
   localStorage.removeItem('token');
