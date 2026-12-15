@@ -16,6 +16,14 @@ R="docker exec -i clinica-db-replica"
 primario() { $R mariadb -h"$PRIMARY_HOST" -P"$PRIMARY_PORT" -uroot -p"$DB_ROOT_PASSWORD" "$@"; }
 replica()  { $R mariadb -uroot -p"$DB_ROOT_PASSWORD" "$@"; }
 
+# Se já estiver a replicar, não faz nada (assim o start.sh pode chamá-lo sempre).
+# Para refazer à força: FORCE=1 bash scripts/db-replica-setup.sh
+estado=$(replica -e "SHOW SLAVE STATUS\G" 2>/dev/null || true)
+if [ "${FORCE:-0}" != "1" ] && [[ "$estado" == *"Slave_IO_Running: Yes"* && "$estado" == *"Slave_SQL_Running: Yes"* ]]; then
+  echo "A réplica já está a replicar. Nada a fazer (FORCE=1 para refazer)."
+  exit 0
+fi
+
 echo "1) Utilizador de replicação no primário ($PRIMARY_HOST:$PRIMARY_PORT)"
 primario -e "CREATE USER IF NOT EXISTS '$REPL_USER'@'%' IDENTIFIED BY '$REPL_PASSWORD'; GRANT REPLICATION SLAVE ON *.* TO '$REPL_USER'@'%'; FLUSH PRIVILEGES;"
 
