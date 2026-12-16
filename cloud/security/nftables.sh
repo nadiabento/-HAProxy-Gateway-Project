@@ -12,8 +12,8 @@ ADMIN="${ADMIN:-192.168.56.1}"
 
 # Portas de contentores abertas a qualquer cliente, e só ao PC do administrador
 case "$VM" in
-  vm1|vm2) PUBLICAS="80, 81";  SO_ADMIN="8080, 8404, 8405" ;;  # Prometheus: /metrics da API (NGINX) e dos HAProxy
-  vm3)     PUBLICAS="";        SO_ADMIN="3306" ;;        # MariaDB (ex.: DBeaver)
+  vm1|vm2) PUBLICAS="80, 81";  SO_ADMIN="8080, 8404, 8405, 9001" ;;  # Prometheus + agente do Portainer
+  vm3)     PUBLICAS="";        SO_ADMIN="3306, 9001" ;;              # MariaDB + agente do Portainer     PUBLICAS="";        SO_ADMIN="3306" ;;        # MariaDB (ex.: DBeaver)
   *) echo "VM desconhecida: $VM"; exit 1 ;;
 esac
 
