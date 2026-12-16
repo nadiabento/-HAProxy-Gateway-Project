@@ -144,16 +144,7 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared
     restart: always
-    command: tunnel --no-autoupdate --url http://haproxy:80
-    networks:
-      - clinica_net
-    logging: *logs
-
-  cloudflared-stats:
-    image: cloudflare/cloudflared:latest
-    container_name: cloudflared-stats
-    restart: always
-    command: tunnel --no-autoupdate --url http://haproxy1:8404
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TOKEN}
     networks:
       - clinica_net
     logging: *logs
