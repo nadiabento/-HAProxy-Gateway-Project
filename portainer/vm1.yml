@@ -72,8 +72,8 @@ services:
     container_name: haproxy1
     restart: always
     environment:
-      APP1_ADDR: ${APP1_ADDR:-192.168.1.203:8080}
-      APP2_ADDR: ${APP2_ADDR:-192.168.1.217:8080}
+      APP1_ADDR: ${APP1_ADDR:-192.168.1.217:8080}
+      APP2_ADDR: ${APP2_ADDR:-192.168.1.219:8080}
       STATS_USER: ${STATS_USER:-admin}
       STATS_PASSWORD: ${STATS_PASSWORD}
     ports:
@@ -112,6 +112,7 @@ services:
 
         frontend stats
             bind *:8404
+            http-request use-service prometheus-exporter if { path /metrics }
             stats enable
             stats uri /stats
             stats refresh 2s
@@ -149,9 +150,186 @@ services:
       - clinica_net
     logging: *logs
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus_data:/prometheus
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cat > /tmp/prometheus.yml <<'EOF'
+        global:
+          scrape_interval: 5s
+        scrape_configs:
+          - job_name: api
+            metrics_path: /metrics
+            static_configs:
+              - targets: ["192.168.1.217:8080"]
+                labels:
+                  vm: vm1
+              - targets: ["192.168.1.219:8080"]
+                labels:
+                  vm: vm2
+          - job_name: haproxy
+            metrics_path: /metrics
+            static_configs:
+              - targets: ["192.168.1.217:8404"]
+                labels:
+                  vm: vm1
+                  haproxy: haproxy1
+              - targets: ["192.168.1.217:8405"]
+                labels:
+                  vm: vm1
+                  haproxy: haproxy2
+              - targets: ["192.168.1.219:8404"]
+                labels:
+                  vm: vm2
+                  haproxy: haproxy1
+              - targets: ["192.168.1.219:8405"]
+                labels:
+                  vm: vm2
+                  haproxy: haproxy2
+        EOF
+        exec /bin/prometheus --config.file=/tmp/prometheus.yml --storage.tsdb.path=/prometheus
+    networks:
+      - clinica_net
+    logging: *logs
+
+  loki:
+    image: grafana/loki:latest
+    container_name: loki
+    restart: always
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki_data:/loki
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cat > /tmp/loki.yml <<'EOF'
+        auth_enabled: false
+        server:
+          http_listen_port: 3100
+        common:
+          instance_addr: 127.0.0.1
+          path_prefix: /loki
+          replication_factor: 1
+          ring:
+            kvstore:
+              store: inmemory
+          storage:
+            filesystem:
+              chunks_directory: /loki/chunks
+              rules_directory: /loki/rules
+        schema_config:
+          configs:
+            - from: "2024-01-01"
+              store: tsdb
+              object_store: filesystem
+              schema: v13
+              index:
+                prefix: index_
+                period: 24h
+        analytics:
+          reporting_enabled: false
+        EOF
+        exec /usr/bin/loki -config.file=/tmp/loki.yml
+    networks:
+      - clinica_net
+    logging: *logs
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: always
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin123
+    volumes:
+      - grafana_data:/var/lib/grafana
+    entrypoint:
+      - sh
+      - -c
+      - |
+        mkdir -p /etc/grafana/provisioning/datasources
+        cat > /etc/grafana/provisioning/datasources/datasources.yml <<'EOF'
+        apiVersion: 1
+        datasources:
+          - name: Prometheus
+            type: prometheus
+            access: proxy
+            url: http://prometheus:9090
+            isDefault: true
+          - name: Loki
+            type: loki
+            access: proxy
+            url: http://loki:3100
+        EOF
+        exec /run.sh
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - clinica_net
+    logging: *logs
+
+  promtail:
+    image: grafana/promtail:latest
+    container_name: promtail
+    restart: always
+    environment:
+      LOKI_URL: http://loki:3100
+      VM_NAME: vm1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail_positions:/positions
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cat > /tmp/promtail.yml <<'EOF'
+        server:
+          http_listen_port: 9080
+        positions:
+          filename: /positions/positions.yaml
+        clients:
+          - url: $${LOKI_URL}/loki/api/v1/push
+        scrape_configs:
+          - job_name: docker
+            docker_sd_configs:
+              - host: unix:///var/run/docker.sock
+                refresh_interval: 10s
+            relabel_configs:
+              - source_labels: ["__meta_docker_container_name"]
+                regex: "/(.*)"
+                target_label: container
+              - target_label: vm
+                replacement: $${VM_NAME}
+        EOF
+        exec /usr/bin/promtail -config.file=/tmp/promtail.yml -config.expand-env=true
+    networks:
+      - clinica_net
+    logging: *logs
+
 volumes:
   redis_data:
     name: clinica_redis_data
+  prometheus_data:
+    name: clinica_prometheus_data
+  loki_data:
+    name: clinica_loki_data
+  grafana_data:
+    name: clinica_grafana_data
+  promtail_positions:
+    name: clinica_promtail_positions
 
 networks:
   clinica_net:

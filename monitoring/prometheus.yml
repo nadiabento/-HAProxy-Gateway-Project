@@ -8,19 +8,29 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["192.168.56.11:8080"]
-        labels: { vm: vm1 }
+        labels:
+          vm: vm1
       - targets: ["192.168.56.12:8080"]
-        labels: { vm: vm2 }
+        labels:
+          vm: vm2
 
   # HAProxy: haproxy1 na porta 8404 e haproxy2 na 8405 de cada VM
   - job_name: haproxy
     metrics_path: /metrics
     static_configs:
       - targets: ["192.168.56.11:8404"]
-        labels: { vm: vm1, haproxy: haproxy1 }
+        labels:
+          vm: vm1
+          haproxy: haproxy1
       - targets: ["192.168.56.11:8405"]
-        labels: { vm: vm1, haproxy: haproxy2 }
+        labels:
+          vm: vm1
+          haproxy: haproxy2
       - targets: ["192.168.56.12:8404"]
-        labels: { vm: vm2, haproxy: haproxy1 }
+        labels:
+          vm: vm2
+          haproxy: haproxy1
       - targets: ["192.168.56.12:8405"]
-        labels: { vm: vm2, haproxy: haproxy2 }
+        labels:
+          vm: vm2
+          haproxy: haproxy2
