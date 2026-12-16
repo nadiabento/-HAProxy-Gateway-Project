@@ -163,7 +163,7 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared
     restart: always
-    command: tunnel --no-autoupdate --url http://haproxy:80
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TOKEN}
     networks:
       - clinica_net
     logging: *logs
