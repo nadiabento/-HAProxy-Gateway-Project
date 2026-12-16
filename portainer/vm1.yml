@@ -23,7 +23,7 @@ services:
       test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
-      retries: 5
+      retries 5
     logging: &logs
       driver: json-file
       options:
@@ -52,6 +52,12 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       SESSION_SECRET: ${SESSION_SECRET}
+      APP_URL: ${APP_URL}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Clínica PRC}
     ports:
       - "127.0.0.1:3000:3000"
     networks:
