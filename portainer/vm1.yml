@@ -3,14 +3,7 @@ services:
     image: redis:7-alpine
     container_name: redis-master
     restart: always
-    command:
-      [
-        "redis-server",
-        "--requirepass",
-        "${REDIS_PASSWORD}",
-        "--appendonly",
-        "yes",
-      ]
+    command: redis-server --requirepass "${REDIS_PASSWORD}" --appendonly yes
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     ports:
@@ -23,7 +16,7 @@ services:
       test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
-      retries 5
+      retries: 5
     logging: &logs
       driver: json-file
       options:
