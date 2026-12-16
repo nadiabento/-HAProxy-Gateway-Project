@@ -3,19 +3,7 @@ services:
     image: redis:7-alpine
     container_name: redis-replica
     restart: always
-    command:
-      [
-        "redis-server",
-        "--requirepass",
-        "${REDIS_PASSWORD}",
-        "--masterauth",
-        "${REDIS_PASSWORD}",
-        "--replicaof",
-        "${VM1_IP:-192.168.1.203}",
-        "6379",
-        "--appendonly",
-        "yes",
-      ]
+    command: redis-server --requirepass "${REDIS_PASSWORD}" --masterauth "${REDIS_PASSWORD}" --replicaof "${VM1_IP:-192.168.1.203}" 6379 --appendonly yes
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     ports:
