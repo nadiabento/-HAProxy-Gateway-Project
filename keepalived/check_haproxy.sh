@@ -1,5 +1,8 @@
-#!/bin/sh
-# Devolve 0 (ok) se o contentor "haproxy" estiver a correr, 1 (falha) se não.
-# O Keepalived usa isto para decidir se esta VM pode ter o VIP.
-[ "$(docker inspect -f '{{.State.Running}}' haproxy 2>/dev/null)" = "true" ] || exit 1
-exit 0
+#!/bin/bash
+# Verifica se pelo menos um dos contentores HAProxy (haproxy1 ou haproxy2) está a correr
+if [ -n "$(docker ps -q -f name=^/haproxy1$ -f status=running)" ] || \
+   [ -n "$(docker ps -q -f name=^/haproxy2$ -f status=running)" ]; then
+    exit 0
+else
+    exit 1
+fi
