@@ -29,6 +29,16 @@ services:
     restart: always
     mem_limit: 512m
     cpus: 1.0
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mariadb-admin ping -uroot -p$$MARIADB_ROOT_PASSWORD --silent",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     command:
       - --server-id=2
       - --read-only=1
