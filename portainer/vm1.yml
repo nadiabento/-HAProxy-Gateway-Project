@@ -260,7 +260,7 @@ services:
       - "3001:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin123
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
     volumes:
       - grafana_data:/var/lib/grafana
     entrypoint:
@@ -295,6 +295,7 @@ services:
     restart: always
     environment:
       LOKI_URL: http://loki:3100
+      LOKI_URL2: http://192.168.1.219:3100
       VM_NAME: vm1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -310,6 +311,7 @@ services:
           filename: /positions/positions.yaml
         clients:
           - url: $${LOKI_URL}/loki/api/v1/push
+          - url: $${LOKI_URL2}/loki/api/v1/push
         scrape_configs:
           - job_name: docker
             docker_sd_configs:
