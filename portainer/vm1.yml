@@ -3,6 +3,8 @@ services:
     image: redis:7-alpine
     container_name: redis-master
     restart: always
+    mem_limit: 128m
+    cpus: 0.5
     command: redis-server --requirepass "${REDIS_PASSWORD}" --appendonly yes
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -61,6 +63,8 @@ services:
     container_name: clinica-frontend
     image: ghcr.io/nadiabento/clinica-frontend:latest
     restart: always
+    mem_limit: 64m
+    cpus: 0.5
     ports:
       - "8080:80"
     networks:
@@ -155,6 +159,8 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared
     restart: always
+    mem_limit: 128m
+    cpus: 0.5
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TOKEN}
     networks:
       - clinica_net
@@ -164,6 +170,8 @@ services:
     image: prom/prometheus:latest
     container_name: prometheus
     restart: always
+    mem_limit: 512m
+    cpus: 1.0
     ports:
       - "9090:9090"
     volumes:
@@ -214,6 +222,8 @@ services:
     image: grafana/loki:2.9.8
     container_name: loki
     restart: always
+    mem_limit: 512m
+    cpus: 1.0
     ports:
       - "3100:3100"
     volumes:
@@ -257,7 +267,6 @@ services:
           retention_enabled: true
           retention_delete_delay: 2h
         EOF
-        EOF
         exec /usr/bin/loki -config.file=/tmp/loki.yml
     networks:
       - clinica_net
@@ -267,6 +276,8 @@ services:
     image: grafana/grafana:latest
     container_name: grafana
     restart: always
+    mem_limit: 512m
+    cpus: 1.0
     ports:
       - "3001:3000"
     environment:
@@ -304,6 +315,8 @@ services:
     image: grafana/promtail:latest
     container_name: promtail
     restart: always
+    mem_limit: 128m
+    cpus: 0.5
     environment:
       LOKI_URL: http://loki:3100
       LOKI_URL2: http://192.168.1.219:3100
