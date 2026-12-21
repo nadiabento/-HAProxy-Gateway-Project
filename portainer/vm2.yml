@@ -195,7 +195,7 @@ services:
       - clinica_net
     logging: *logs
 
-    prometheus:
+  prometheus:
     image: prom/prometheus:latest
     container_name: prometheus
     restart: always
@@ -263,6 +263,11 @@ services:
                 labels:
                   vm: vm1
               - targets: ["192.168.1.219:9121"]
+                labels:
+                  vm: vm2
+          - job_name: mysql
+            static_configs:
+              - targets: ["192.168.1.219:9104"]
                 labels:
                   vm: vm2
         EOF
@@ -454,6 +459,26 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     ports:
       - "9121:9121"
+    networks:
+      - clinica_net
+    logging: *logs
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:latest
+    container_name: mysqld-exporter
+    restart: always
+    mem_limit: 64m
+    cpus: 0.25
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${EXPORTER_PASSWORD}
+    command:
+      - --mysqld.address=db-replica:3306
+      - --mysqld.username=exporter
+    depends_on:
+      db-replica:
+        condition: service_healthy
+    ports:
+      - "9104:9104"
     networks:
       - clinica_net
     logging: *logs

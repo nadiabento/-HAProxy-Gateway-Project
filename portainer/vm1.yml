@@ -239,6 +239,11 @@ services:
               - targets: ["192.168.1.219:9121"]
                 labels:
                   vm: vm2
+          - job_name: mysql
+            static_configs:
+              - targets: ["192.168.1.219:9104"]
+                labels:
+                  vm: vm2
         EOF
         exec /bin/prometheus --config.file=/tmp/prometheus.yml --storage.tsdb.path=/prometheus
     networks:
