@@ -195,7 +195,7 @@ services:
       - clinica_net
     logging: *logs
 
-  prometheus:
+    prometheus:
     image: prom/prometheus:latest
     container_name: prometheus
     restart: always
@@ -241,6 +241,30 @@ services:
                 labels:
                   vm: vm2
                   haproxy: haproxy2
+          - job_name: node
+            static_configs:
+              - targets: ["192.168.1.217:9100"]
+                labels:
+                  vm: vm1
+              - targets: ["192.168.1.219:9100"]
+                labels:
+                  vm: vm2
+          - job_name: cadvisor
+            static_configs:
+              - targets: ["192.168.1.217:8082"]
+                labels:
+                  vm: vm1
+              - targets: ["192.168.1.219:8082"]
+                labels:
+                  vm: vm2
+          - job_name: redis
+            static_configs:
+              - targets: ["192.168.1.217:9121"]
+                labels:
+                  vm: vm1
+              - targets: ["192.168.1.219:9121"]
+                labels:
+                  vm: vm2
         EOF
         exec /bin/prometheus --config.file=/tmp/prometheus.yml --storage.tsdb.path=/prometheus
     networks:
