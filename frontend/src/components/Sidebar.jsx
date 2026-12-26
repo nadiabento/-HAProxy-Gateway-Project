@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, Calendar, LogOut, Briefcase, ClipboardList } from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, LogOut, Briefcase, ClipboardList, Activity } from 'lucide-react';
 import logo from '../assets/logo-prc.jpg';
 import ConfirmModal from './ConfirmModal';
 import ContaModal from './ContaModal';
@@ -47,6 +47,8 @@ export default function Sidebar() {
 
   // O link Funcionários só aparece ao administrador (a página e a API também o verificam)
   const isAdmin = perfisDaSessao().includes('administrador');
+  // O catálogo de técnicas é gerido pelo administrador e pelos fisioterapeutas
+  const gereTecnicas = isAdmin || perfisDaSessao().includes('fisioterapeuta');
   // O paciente tem um menu só seu: não vê Dashboard, Pacientes nem Consultas da clínica
   const paciente = eSoPaciente();
 
@@ -76,6 +78,12 @@ export default function Sidebar() {
               <Link to="/consultas" className={getLinkClass('/consultas')}>
                 <Calendar size={20} /> Consultas
               </Link>
+
+              {gereTecnicas && (
+                <Link to="/tecnicas" className={getLinkClass('/tecnicas')}>
+                  <Activity size={20} /> Técnicas
+                </Link>
+              )}
 
               {/* Só o administrador vê o link de Funcionários */}
               {isAdmin && (

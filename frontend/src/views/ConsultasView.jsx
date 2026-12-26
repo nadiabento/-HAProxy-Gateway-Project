@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, Eye, Trash2 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MarcarConsultaModal from '../components/MarcarConsultaModal';
+import TecnicasConsulta from '../components/TecnicasConsulta';
 import axios from 'axios';
 
 export default function ConsultasView() {
@@ -19,7 +20,9 @@ export default function ConsultasView() {
     podeMarcar: false,
     eStaff: false,
     eAdmin: false,
+    podeTecnicas: false,
   });
+  const tecnicasRef = useRef(null);
 
 
   const [editClinico, setEditClinico] = useState({
@@ -55,6 +58,8 @@ export default function ConsultasView() {
           podeMarcar: rececionista || admin,
           eStaff: staff,
           eAdmin: admin,
+          // Quem regista técnicas numa consulta: administrador e fisioterapeuta
+          podeTecnicas: admin || perfis.includes('fisioterapeuta'),
         });
       } catch (error) {}
     }
@@ -97,8 +102,17 @@ export default function ConsultasView() {
     });
   };
 
+  // As técnicas gravam logo; aqui só se atualiza o que está no ecrã
+  const atualizarTecnicas = (tecnicas) => {
+    const id = consultaSelecionada.id;
+    setConsultaSelecionada((c) => (c?.id === id ? { ...c, tecnicas } : c));
+    setConsultas((lista) => lista.map((c) => (c.id === id ? { ...c, tecnicas } : c)));
+  };
+
   const handleGuardarDetalhes = async (e) => {
     e.preventDefault();
+    // Se ficou uma técnica preenchida sem carregar em "Adicionar", grava-a também
+    if (tecnicasRef.current && !(await tecnicasRef.current.guardarPendente())) return;
     try {
       await axios.put(
         `/api/consultas/${consultaSelecionada.id}`,
@@ -268,6 +282,14 @@ export default function ConsultasView() {
                   onChange={(e) => setEditClinico({ ...editClinico, observacoes: e.target.value })}
                 />
               </div>
+
+              <TecnicasConsulta
+                ref={tecnicasRef}
+                consultaId={consultaSelecionada.id}
+                tecnicas={consultaSelecionada.tecnicas || []}
+                podeEditar={permissoes.podeTecnicas}
+                onAlterar={atualizarTecnicas}
+              />
 
               <div className="btn-row">
                 <button type="button" className="btn btn-secondary" onClick={() => setConsultaSelecionada(null)}>
