@@ -1,5 +1,6 @@
-// PROVISÓRIO (Nadia). A Jessica fica com este ficheiro e pode acrescentar mais verificações.
-// Devolve sempre 200 com o estado da base de dados, para o HAProxy não tirar a vm2 só porque a BD está na vm1.
+// Jéssica: GET /api/health, usado pelo HAProxy (a cada 2 s) e pelo HEALTHCHECK do Docker.
+// Devolve sempre 200, com a VM que respondeu e o estado da BD (up/down). A BD está na vm3 e é a mesma
+// para as duas VMs: se o health desse erro sem BD, o HAProxy tirava as duas APIs ao mesmo tempo.
 const express = require("express");
 const sequelize = require("../config/sequelize");
 
