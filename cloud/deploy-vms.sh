@@ -12,14 +12,13 @@ remoto() {
   cd "$(dirname "$0")/.."
 
   # Ficheiro da stack (o nome do projeto e igual ao da stack no Portainer)
-  local ficheiro
+  local ficheiro projeto
   case "$vm" in
-    vm1) ficheiro="portainer/vm1.yml" ;;
-    vm2) ficheiro="portainer/vm2.yml" ;;
-    vm3) ficheiro="portainer/vm3-db.yml" ;;
+    vm1) ficheiro="portainer/vm1.yml"; projeto="clinica-vm1" ;;
+    vm2) ficheiro="portainer/vm2.yml"; projeto="clinica-vm2" ;;
+    vm3) ficheiro="portainer/vm3-db.yml"; projeto="clinica-db" ;;
     *) echo "VM invalida: $vm" >&2; exit 1 ;;
   esac
-  local projeto="${PROJETO:-clinica-$vm}"
 
   echo "A subir $ficheiro (projeto $projeto)"
   docker compose -p "$projeto" -f "$ficheiro" --env-file .env.cloud pull --quiet || echo "aviso: pull falhou, uso as imagens que ja existem"
